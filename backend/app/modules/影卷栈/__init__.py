@@ -1,8 +1,15 @@
-"""卷快照 COW 层叠主链。"""
+"""卷快照 COW 层叠主链。
+
+本模块保留卷册/快照簿/层叠/克隆/删账/回滚点的主链台账；
+“打快照同票、半截回滚、核证清残”的权威实现收在
+:mod:`app.modules.快照半截回滚`（快照簿权威，全链一条故事）。
+"""
 from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+
+from app.modules import 快照半截回滚 as 半截
 
 
 class 影卷异常(Exception):
@@ -71,11 +78,13 @@ CREATE TABLE IF NOT EXISTS 空桩 (
 );
 """
     )
+    # 同票链：快照票/卷锁/核证记录 + 簿/层同票列迁移 + 空桩实装台账。
+    半截.初始化(c)
 
 
 def 演示清台(c) -> dict:
     初始化(c)
-    for t in ("删账", "回滚点", "克隆册", "cow层叠", "快照簿", "卷册"):
+    for t in ("核证记录", "卷锁", "快照票", "删账", "回滚点", "克隆册", "cow层叠", "快照簿", "卷册"):
         c.execute(f"DELETE FROM {t}")
     ts = 现在()
     c.execute(
@@ -91,48 +100,33 @@ def 演示清台(c) -> dict:
 
 
 def 总览(c) -> dict:
+    # 活快照徽与核证占用同一计数源（快照簿权威：同票已成的活簿行才计数）。
+    源 = 半截.计数源(c)
     return {
-        "卷数": c.execute("SELECT COUNT(*) FROM 卷册").fetchone()[0],
-        "快照数": c.execute("SELECT COUNT(*) FROM 快照簿").fetchone()[0],
-        "活快照": c.execute("SELECT COUNT(*) FROM 快照簿 WHERE 态='活'").fetchone()[0],
-        "层数": c.execute("SELECT COUNT(*) FROM cow层叠").fetchone()[0],
-        "克隆数": c.execute("SELECT COUNT(*) FROM 克隆册").fetchone()[0],
-        "回滚点": c.execute("SELECT COUNT(*) FROM 回滚点").fetchone()[0],
-        "删账行": c.execute("SELECT COUNT(*) FROM 删账").fetchone()[0],
+        "卷数": 源["卷数"],
+        "快照数": 源["快照数"],
+        "活快照": 源["活快照"],
+        "层数": 源["层数"],
+        "同票层数": 源["同票层数"],
+        "半截票": 源["半截票"],
+        "卷锁占用": 源["卷锁占用"],
+        "克隆数": 源["克隆数"],
+        "回滚点": 源["回滚点"],
+        "删账行": 源["删账行"],
     }
 
 
 def 演示快照(c, 卷号: str = "卷甲") -> dict:
-    卷 = c.execute("SELECT * FROM 卷册 WHERE 卷号=?", (卷号,)).fetchone()
-    if not 卷:
-        raise 影卷异常("源卷不存在")
-    if 卷["态"] not in ("源", "克隆"):
-        raise 影卷异常("卷态不可打快照")
-    ts = 现在()
-    快照号 = 新号("快")
-    层号 = 新号("层")
-    摘要 = f"cow:{卷号}:{ts[-8:]}"
-    代 = (
-        c.execute("SELECT COALESCE(MAX(层代),0)+1 FROM 快照簿 WHERE 源卷=?", (卷号,)).fetchone()[0]
-    )
-    父层 = ""
-    上行 = c.execute(
-        "SELECT 层号 FROM cow层叠 WHERE 快照号 IN (SELECT 快照号 FROM 快照簿 WHERE 源卷=? AND 态!='作废') ORDER BY 序 DESC LIMIT 1",
-        (卷号,),
-    ).fetchone()
-    if 上行:
-        父层 = 上行["层号"]
-    c.execute(
-        "INSERT INTO 快照簿(快照号,源卷,层代,态,引用数,摘要,打时) VALUES(?,?,?,?,?,?,?)",
-        (快照号, 卷号, 代, "活", 0, 摘要, ts),
-    )
-    序 = c.execute("SELECT COALESCE(MAX(序),0)+1 FROM cow层叠").fetchone()[0]
-    c.execute(
-        "INSERT INTO cow层叠(层号,快照号,父层,序,摘要,落时) VALUES(?,?,?,?,?,?)",
-        (层号, 快照号, 父层, 序, 摘要, ts),
-    )
-    c.commit()
-    return {"快照号": 快照号, "层号": 层号, "层代": 代, "总览": 总览(c)}
+    """兼容旧入口 /演示快照：改走同票原子道（每次调用新键，即正常 sequential 快照）。"""
+    回执 = 半截.正常打快照(c, 卷号, 幂等键=f"{半截.路径_正常}:演示:{卷号}:{uuid.uuid4().hex[:10]}")
+    return {
+        "快照号": 回执["快照号"],
+        "层号": 回执["层号"],
+        "层代": 回执["层代"],
+        "票号": 回执["票号"],
+        "层序": 回执["层序"],
+        "总览": 总览(c),
+    }
 
 
 def 自快照克隆(c, 快照号: str) -> dict:
@@ -205,13 +199,17 @@ def 影卷核(c) -> dict:
     引用和 = c.execute("SELECT COALESCE(SUM(引用数),0) FROM 快照簿").fetchone()[0]
     克隆 = c.execute("SELECT COUNT(*) FROM 克隆册").fetchone()[0]
     封印点 = c.execute("SELECT COUNT(*) FROM 回滚点 WHERE 封印='是'").fetchone()[0]
-    核对 = (
+    旧核对 = (
         卷数 >= 1
         and 活快 >= 1
         and 层 >= 1
         and 引用和 == 克隆
         and (封印点 >= 1 or 克隆 >= 1)
     )
+    # 同票核证同轮：四字段（票号/快照有无/层序/核对点）+ 错码，
+    # 并带卷册/快照簿/COW层叠同轮快照；活快照占用与总览同一计数源。
+    核证 = 半截.核证一轮(c)
+    源 = 半截.计数源(c)
     return {
         "卷数": 卷数,
         "有效快照": 活快,
@@ -219,5 +217,9 @@ def 影卷核(c) -> dict:
         "引用和": 引用和,
         "克隆数": 克隆,
         "封印回滚点": 封印点,
-        "核对位": "通过" if 核对 else "未齐",
+        "核对位": "通过" if 旧核对 and 核证["核对位"] == "通过" else "未齐",
+        "活快照": 源["活快照"],
+        "半截票": 源["半截票"],
+        "卷锁占用": 源["卷锁占用"],
+        "核证": 核证,
     }

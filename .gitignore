@@ -1,4 +1,5 @@
 backend/.venv/
+/.venv/
 backend/data/
 backend/data-run/
 **/__pycache__/

@@ -77,3 +77,78 @@ th, td { padding: 9px 10px; border-bottom: 1px solid var(--线); text-align: lef
 th { background: #f3f6fa; color: var(--次); font-weight: 600; }
 .空 { color: var(--次); }
 .错 { color: #a33; white-space: pre-wrap; }
+
+/* ---- 快照半截回滚：分列徽标 / 核证表 / 动作反馈 ---- */
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #eef2f7; border: 1px solid var(--线); border-radius: 4px;
+  padding: 0 5px; font-size: 0.92em;
+}
+.码 { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+.徽行 {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px; margin: 14px 0;
+}
+.徽行-小 { margin: 12px 0 6px; }
+.徽 {
+  border: 1px solid var(--线); border-radius: 12px; padding: 14px 16px;
+  background: linear-gradient(160deg, #f7fafd 0%, #eef3f8 100%);
+  position: relative; overflow: hidden;
+}
+.徽::after {
+  content: ""; position: absolute; right: -26px; top: -26px; width: 90px; height: 90px;
+  border-radius: 50%; background: rgba(36, 52, 71, 0.05);
+}
+.活徽 { border-left: 4px solid #2e7d4f; }
+.层徽 { border-left: 4px solid #2f5d8a; }
+.警徽 { border-left: 4px solid var(--锈); }
+.徽-警 { background: linear-gradient(160deg, #fdf3ec 0%, #f7e4d8 100%); border-color: #e3b79c; }
+.徽签 { font-size: 13px; font-weight: 700; color: var(--次); letter-spacing: 0.02em; }
+.徽数 { font-size: 40px; font-weight: 800; line-height: 1.15; margin-top: 2px; color: var(--墨); }
+.徽数-字 { font-size: 22px; padding-top: 6px; }
+.徽隔 { color: var(--线); font-weight: 400; margin: 0 4px; }
+.徽注 { font-size: 12px; color: var(--次); margin-top: 4px; line-height: 1.45; }
+.pill {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.pill.绿 { background: #e2f3e8; color: #1d6b3a; border: 1px solid #bfe3cd; }
+.pill.红 { background: #f8e3de; color: #93301f; border: 1px solid #eec4b8; }
+.pill.锈 { background: var(--锈浅); color: #8a3f1c; border: 1px solid #e6c3ac; }
+.pill.灰 { background: #eef1f5; color: var(--次); border: 1px solid var(--线); }
+.动作报 {
+  background: #f2f7f4; border: 1px solid #c4dfcf; border-left: 4px solid #2e7d4f;
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6;
+  white-space: pre-wrap; word-break: break-all; margin: 8px 0 12px;
+}
+.对拍报 {
+  background: var(--牌); color: #dce7f4; border-radius: 8px; padding: 12px 14px;
+  font-size: 12px; line-height: 1.7; overflow: auto; max-height: 260px; margin: 8px 0 14px;
+}
+.回执 {
+  border: 1px dashed var(--线); border-radius: 10px; padding: 12px 14px 4px; margin-top: 14px;
+  background: #fbfcfe;
+}
+.回执 h3, .卡 h3 { margin: 4px 0 10px; font-size: 16px; }
+.卷选 { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--次); }
+.卷选 select {
+  font: inherit; font-weight: 600; padding: 7px 10px; border: 1px solid var(--线);
+  border-radius: 8px; background: #fff; color: var(--墨);
+}
+.核顶 {
+  display: flex; flex-wrap: wrap; gap: 18px; align-items: center;
+  background: var(--牌); color: #eef3fa; border-radius: 10px; padding: 12px 16px; margin: 12px 0 14px;
+}
+.核顶项 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.核顶签 { color: #9fb2c8; font-size: 12px; letter-spacing: 0.08em; }
+.核顶 .码 { color: #ffd9c2; }
+.注 { font-size: 12px; line-height: 1.7; margin: 8px 2px 4px; }
+table tr.行-错配 { background: #fbeeea; }
+table tr.行-错配 td { color: #7e2a1e; }
+table tr.行-错配:hover { background: #f7e0da; }
+table tr.行-退回 { color: var(--次); background: #f6f8fa; }
+table tr.行-通过:hover { background: #f6f9fc; }
+@media (max-width: 640px) {
+  .徽数 { font-size: 32px; }
+  .核顶 { gap: 10px; }
+}
